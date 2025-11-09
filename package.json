@@ -24,6 +24,9 @@
     "supabase"
   ],
   "dependencies": {
-    "@supabase/supabase-js": "^2.49.1"
+    "@faker-js/faker": "^10.1.0",
+    "@supabase/supabase-js": "^2.49.1",
+    "recharts": "^3.3.0",
+    "zod": "^4.1.12"
   }
 }
