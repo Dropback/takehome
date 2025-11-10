@@ -1,37 +1,30 @@
 
-import { createClient } from "@supabase/supabase-js";
+import { createClient } from "../supabase";
+import { formatStatistics } from "./helper";
+import { BasketballStatistics, SplitTypeEnum } from "./interfaces";
 
-// Initialize Supabase client
-// These would typically come from environment variables
-const supabaseUrl =
-  "http://localhost:54321";
-const supabaseKey =
-  "your-local-service-role-key";
-const supabase = createClient(supabaseUrl, supabaseKey);
+// Base URL for ESPN API
+const baseESPNAPIUrl = process.env.NEXT_PUBLIC_ESPN_CORE_API_URL!
+const espnPlayerStatsUrl = process.env.NEXT_PUBLIC_ESPN_PLAYER_STATISTICS_API_URL!;
+
+// Initiate Supabase
+const supabase = createClient()
 
 // Configuration for the sport we want to fetch
 // Assignees will modify this to their chosen sport
 const SPORT_CONFIG = {
   sport: "basketball",
   league: "mens-college-basketball",
-  season: "2023", // Update this to current season
+  season: "2025",
 };
 
 /**
  * Fetches player data from ESPN API
- * @param teamId - Optional team ID to filter players
+ * NOTE: I removed the team id filter because the basketball api didn't have this
  */
-async function fetchPlayersFromESPN(teamId?: string) {
+async function fetchPlayersFromESPN() {
   try {
-    // Base URL for ESPN API
-    const baseUrl = "https://site.web.api.espn.com/apis/common/v3/sports";
-
-    // Endpoint to get players (this would be different based on the sport)
-    // For demonstration purposes, using a team endpoint that returns players
-    // Assignees will need to find the right endpoint for their chosen sport
-    const endpoint = teamId
-      ? `${baseUrl}/${SPORT_CONFIG.sport}/${SPORT_CONFIG.league}/teams/${teamId}/athletes?limit=100`
-      : `${baseUrl}/${SPORT_CONFIG.sport}/${SPORT_CONFIG.league}/athletes?limit=100`;
+    const endpoint = `${baseESPNAPIUrl}/${SPORT_CONFIG.sport}/${SPORT_CONFIG.league}/seasons/${SPORT_CONFIG.season}/athletes?limit=1000`;
 
     console.log(`Fetching players from: ${endpoint}`);
 
@@ -57,8 +50,7 @@ async function fetchPlayersFromESPN(teamId?: string) {
  */
 async function fetchPlayerStats(playerId: string) {
   try {
-    const baseUrl = "https://site.web.api.espn.com/apis/common/v3/sports";
-    const endpoint = `${baseUrl}/${SPORT_CONFIG.sport}/${SPORT_CONFIG.league}/athletes/${playerId}/splits`;
+    const endpoint = `${espnPlayerStatsUrl}/${SPORT_CONFIG.sport}/${SPORT_CONFIG.league}/athletes/${playerId}/splits?season=${SPORT_CONFIG.season}`;
 
     console.log(`Fetching stats for player ${playerId}`);
 
@@ -84,24 +76,22 @@ async function fetchPlayerStats(playerId: string) {
  */
 async function storePlayersInSupabase(players: any[]) {
   try {
-    // Process and format the data for storage
     const formattedPlayers = players.map((player) => ({
-      player_id: player.id,
+      espn_player_id: player.id,
       name: player.fullName || `${player.firstName} ${player.lastName}`,
       team: player.team?.displayName || "Unknown",
       position: player.position?.abbreviation || "N/A",
       jersey_number: player.jersey || "N/A",
       height: player.height || null,
       weight: player.weight || null,
-      year: player.class?.year || null,
+      year: player.experience?.displayValue || null,
       image_url: player.headshot?.href || null,
-      // Add more fields as needed
     }));
 
     // Insert or update players in the database
     const { data, error } = await supabase
       .from("players")
-      .upsert(formattedPlayers, { onConflict: "player_id" });
+      .upsert(formattedPlayers, { onConflict: "espn_player_id" });
 
     if (error) {
       throw error;
@@ -119,39 +109,53 @@ async function storePlayersInSupabase(players: any[]) {
  * Stores player stats in Supabase
  * @param playerId - ESPN player ID
  * @param stats - Player stats data
+ * @param splitType - Either Home or Away
  */
-async function storePlayerStatsInSupabase(playerId: string, stats: any) {
+async function storePlayerStatsInSupabase({
+  playerId,
+  stats,
+  splitType
+}: {
+  playerId: string, 
+  stats: BasketballStatistics, 
+  splitType: SplitTypeEnum
+}) {
   try {
-    // Process and format the stats for storage
-    // This will vary depending on the sport and what stats are available
-    // This is just an example structure
     const formattedStats = {
-      player_id: playerId,
+      espn_player_id: playerId,
+      split_type: splitType,
       season: SPORT_CONFIG.season,
-      games_played: stats.gamesPlayed || 0,
-      points_per_game: stats.points?.avg || 0,
-      rebounds_per_game: stats.rebounds?.avg || 0,
-      assists_per_game: stats.assists?.avg || 0,
-      field_goal_percentage: stats.fieldGoalPercent?.avg || 0,
-      three_point_percentage: stats.threePointPercent?.avg || 0,
-      free_throw_percentage: stats.freeThrowPercent?.avg || 0,
-      // Add more stat fields as needed
-      updated_at: new Date().toISOString(),
+      games_played: Number(stats.gamesPlayed) || 0,
+      average_minutes: Number(stats.avgMinutes) || 0,
+      average_field_goals_made_to_attempted: stats.avgThreePointFieldGoalsMadeToAvgThreePointFieldGoalsAttempted || '',
+      field_goal_percentage: Number(stats.fieldGoalPct) || 0,
+      average_three_point_field_goals_made_to_attempted: stats.avgThreePointFieldGoalsMadeToAvgThreePointFieldGoalsAttempted || '',
+      three_point_field_goal_percentage: Number(stats.threePointFieldGoalPct) || 0,
+      free_throws_made_to_attempted_per_game: Number(stats.freeThrowsMadeToAttemptedPerGame) || 0,
+      free_throw_percentage: Number(stats.freeThrowPercentage) || 0,
+      average_offensive_rebounds: Number(stats.avgOffensiveRebounds) || 0,
+      average_defensive_rebounds: Number(stats.avgDefensiveRebounds) || 0,
+      average_rebounds: Number(stats.avgRebounds) || 0,
+      average_assists: Number(stats.avgAssists) || 0,
+      average_steals: Number(stats.avgSteals) || 0,
+      average_fouls: Number(stats.avgFouls) || 0,
+      average_turnovers: Number(stats.avgTurnovers) || 0,
+      average_points: Number(stats.avgPoints) || 0,
     };
 
     // Insert or update stats in the database
     const { data, error } = await supabase
       .from("player_stats")
-      .upsert(formattedStats, { onConflict: "player_id" });
+      .upsert(formattedStats, { onConflict: "espn_player_id,split_type" });
 
     if (error) {
       throw error;
     }
 
-    console.log(`Successfully stored stats for player ${playerId}`);
+    console.log(`Successfully stored stats for player ${playerId}, split_type ${splitType}`);
     return data;
   } catch (error) {
-    console.error(`Error storing stats for player ${playerId}:`, error);
+    console.error(`Error storing stats for player ${playerId}, split_type ${splitType}:`, error);
     throw error;
   }
 }
@@ -161,7 +165,7 @@ export async function GET() {
   try {
       // Fetch players from ESPN
       const playersData = await fetchPlayersFromESPN();
-      const players = playersData.athletes || [];
+      const players = playersData.items || [];
   
       if (players.length === 0) {
         console.warn("No players found");
@@ -171,21 +175,33 @@ export async function GET() {
       // Store players in Supabase
       await storePlayersInSupabase(players);
   
-      // For each player, fetch their stats and store them
-      // Note: In a production environment, you might want to implement
-      // rate limiting or batching to avoid overwhelming the ESPN API
-      for (const player of players.slice(0, 10)) {
-        // Limiting to 10 players for demonstration
-        try {
-          const statsData = await fetchPlayerStats(player.id);
-          await storePlayerStatsInSupabase(
-            player.id,
-            statsData.splits?.categories[0].stats || {}
-          );
-        } catch (error) {
-          console.error(`Error processing player ${player.id}:`, error);
-          // Continue with the next player
-        }
+      /**
+       * For each player, fetch their stats and store them
+       * NOTE: for basketball the player has "splits" for Home and Away aka their statistics are typically
+       * differentiated by how the players statistics are at home vs away
+       */
+      const batchLimit = 10
+      for (let i = 0; i < players.length; i += batchLimit) {
+        const batch = players.slice(i, i + batchLimit);
+
+        await Promise.all(batch.map(async (player: any) => {
+          try {
+            const statsData = await fetchPlayerStats(player.id);
+            if (statsData?.splitCategories[0]?.splits?.length > 0) {
+              for (const split of statsData.splitCategories[0].splits) {
+                const statistics = formatStatistics({ stats: split.stats });
+
+                await storePlayerStatsInSupabase({
+                  playerId: player.id,
+                  stats: statistics,
+                  splitType: split.displayName,
+                });
+              }
+            }
+          } catch (err) {
+            console.error(`Error processing player ${player.id}:`, err);
+          }
+        }));
       }
   
     return new Response(JSON.stringify({
