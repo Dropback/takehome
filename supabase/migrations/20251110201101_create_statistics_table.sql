@@ -1,9 +1,8 @@
-CREATE TYPE split_type_enum AS ENUM ('Home', 'Away');
+CREATE TYPE split_type_enum AS ENUM ('HOME', 'AWAY');
 
 -- Create player_stats table
 -- NOTE: if player is deleted, their statistics should also be deleted
 CREATE TABLE IF NOT EXISTS player_stats (
-  id SERIAL PRIMARY KEY,
   espn_player_id TEXT REFERENCES players (espn_player_id) ON DELETE CASCADE,
   split_type split_type_enum,
   season TEXT,
@@ -25,5 +24,9 @@ CREATE TABLE IF NOT EXISTS player_stats (
   average_points NUMERIC,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
   updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
-  CONSTRAINT unique_player_split UNIQUE (espn_player_id, split_type)
+  PRIMARY KEY (espn_player_id, season, split_type)
 );
+
+-- Index for fast filtering by multiple players
+CREATE INDEX idx_player_stats_comparison
+ON player_stats (season, split_type);

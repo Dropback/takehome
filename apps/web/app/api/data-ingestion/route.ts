@@ -3,7 +3,7 @@ import { createClient } from "../supabase";
 import { formatStatistics } from "./helper";
 import { BasketballStatistics, SplitTypeEnum } from "./interfaces";
 
-// Base URL for ESPN API
+// Base URLs for ESPN API
 const baseESPNAPIUrl = process.env.NEXT_PUBLIC_ESPN_CORE_API_URL!
 const espnPlayerStatsUrl = process.env.NEXT_PUBLIC_ESPN_PLAYER_STATISTICS_API_URL!;
 
@@ -146,7 +146,7 @@ async function storePlayerStatsInSupabase({
     // Insert or update stats in the database
     const { data, error } = await supabase
       .from("player_stats")
-      .upsert(formattedStats, { onConflict: "espn_player_id,split_type" });
+      .upsert(formattedStats, { onConflict: "espn_player_id,split_type,season" });
 
     if (error) {
       throw error;
@@ -194,7 +194,7 @@ export async function GET() {
                 await storePlayerStatsInSupabase({
                   playerId: player.id,
                   stats: statistics,
-                  splitType: split.displayName,
+                  splitType: split.displayName?.toUpperCase() == SplitTypeEnum.AWAY ? SplitTypeEnum.AWAY : SplitTypeEnum.HOME,
                 });
               }
             }

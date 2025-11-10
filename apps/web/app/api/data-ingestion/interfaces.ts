@@ -19,6 +19,6 @@ export interface BasketballStatistics {
 }
 
 export enum SplitTypeEnum {
-  HOME = 'Home',
-  AWAY = 'Away'
+  HOME = 'HOME',
+  AWAY = 'AWAY'
 }
