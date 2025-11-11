@@ -1,5 +1,6 @@
 "use server";
 
+import { NextResponse } from "next/server";
 import { createClient } from "../supabase";
 
 const supabase = createClient();
@@ -21,7 +22,7 @@ export async function getPlayers() {
     return data;
   } catch (error) {
     console.error("Error fetching players:", error);
-    return [];
+    return NextResponse.json({ error }, { status: 500 });
   }
 }
 
@@ -53,34 +54,35 @@ export async function getPlayerStats(playerIds: string[]) {
  */
 export async function getPlayerWithStats(playerId: string) {
   try {
-    // Fetch player data
-    const { data: playerData, error: playerError } = await supabase
+    const { data: player, error: playerError } = await supabase
       .from("players")
       .select("*")
-      .eq("player_id", playerId)
+      .eq("espn_player_id", playerId)
       .single();
-
+  
     if (playerError) {
-      throw playerError;
+      return NextResponse.json(
+        { error: playerError.message },
+        { status: 500 }
+      );
     }
-
-    // Fetch player stats
-    const { data: statsData, error: statsError } = await supabase
+  
+    const { data: stats, error: statsError } = await supabase
       .from("player_stats")
       .select("*")
-      .eq("player_id", playerId)
-      .single();
-
-    if (statsError && statsError.code !== "PGRST116") {
-      // PGRST116 is "No rows returned"
-      throw statsError;
+      .eq("espn_player_id", playerId);
+  
+    if (statsError) {
+      return NextResponse.json(
+        { error: statsError.message },
+        { status: 500 }
+      );
     }
 
-    // Combine the data
     return {
-      ...playerData,
-      stats: statsData || null,
-    };
+      ...player,
+      statistics: stats ?? [],
+    }
   } catch (error) {
     console.error(`Error fetching player data for ${playerId}:`, error);
     return null;
