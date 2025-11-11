@@ -4,6 +4,7 @@ import PlayerSelect from "@takehome/ui/PlayerSelect";
 import styles from "./page.module.css";
 import { useState } from "react";
 import PlayerStatistics from "@takehome/ui/PlayerStatistics";
+import PlayerDataVisualization from "@takehome/ui/PlayerDataVisualization";
 
 export default function Home() {
   const [firstPlayerSelection, setFirstPlayerSelection] = useState<string | null>(null)
@@ -45,10 +46,11 @@ export default function Home() {
         <section className={styles.visualizationArea}>
           <h2>Visualizations</h2>
           <div className={styles.charts}>
-            {/* Charts and visualizations will go here */}
-            <div className={styles.chartPlaceholder}>
-              <p>Player comparison chart will be displayed here</p>
-            </div>
+            {firstPlayerSelection && secondPlayerSelection && (
+              <PlayerDataVisualization
+                playerIds={[firstPlayerSelection, secondPlayerSelection]}
+              />
+            )}
           </div>
         </section>
       </main>
