@@ -24,6 +24,7 @@
     "supabase"
   ],
   "dependencies": {
-    "@supabase/supabase-js": "^2.49.1"
+    "@supabase/supabase-js": "^2.49.1",
+    "swr": "^2.3.6"
   }
 }
